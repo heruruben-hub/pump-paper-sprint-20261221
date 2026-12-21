@@ -50,6 +50,7 @@ const NEAR_HIGH = 0.94; // price must sit near the window high
 // --- sizing / risk ----------------------------------------------------------
 const INITIAL_SOL = 0.06;
 const ADD_SOL = 0.15;
+const ADD_MIN_NET_SOL = 0.8; // pyramid adds need entry-grade net inflow (== MIN_NET_SOL), not just > 0
 const MAX_STAKE_SOL = 0.9;
 const MAX_EXPOSURE_SOL = 3.5;
 const MAX_MAIN_POSITIONS = 4;
@@ -292,7 +293,9 @@ await runBot({
         const price = priceOf(state, mint);
         if (price <= 0 || m.lastBuyPrice <= 0 || price < m.lastBuyPrice * 1.02) continue;
         if (closeValue(state, mint) < Number(holding.cost_lamports)) continue; // only add when green
-        if (netFlow(mint, slot) <= 0) continue;
+        // Fee drag guard: a 0.15 SOL add pays ~1.25% curve fee each way, so only
+        // pyramid when window net inflow is at least entry-grade strength.
+        if (netFlow(mint, slot) < ADD_MIN_NET_SOL) continue;
         const add = Math.min(ADD_SOL, MAX_STAKE_SOL - costSol, MAX_EXPOSURE_SOL - exposure / SOL);
         if (add >= 0.01 && tryBuy(mint, add, false)) exposure += add * SOL;
       }
